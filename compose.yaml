@@ -1,0 +1,122 @@
+services:
+  mongo:
+    image: mongo:7.0.41-jammy
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:27018:27017"
+    volumes:
+      - mongo-data:/data/db
+    networks:
+      - hypermarket
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --eval 'db.adminCommand({ ping: 1 }).ok' | grep 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  api:
+    build:
+      context: ../superior-hypermarket-api
+      dockerfile: ../superior-hypermarket-infrastructure/docker/api/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env.docker.local
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - api-storage:/app/storage
+    networks:
+      - hypermarket
+    depends_on:
+      mongo:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/ready').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 20s
+
+  dashboard:
+    build:
+      context: ../superior-hypermarket-dashboard
+      dockerfile: ../superior-hypermarket-infrastructure/docker/dashboard/Dockerfile
+      additional_contexts:
+        nginx: ../superior-hypermarket-infrastructure/docker/dashboard
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4201:8080"
+    networks:
+      - hypermarket
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+  storefront-angular:
+    build:
+      context: ../superior-hypermarket-storefront-angular
+      dockerfile: ../superior-hypermarket-infrastructure/docker/storefront-angular/Dockerfile
+    restart: unless-stopped
+    environment:
+      PORT: "4200"
+      API_TARGET: "http://api:3000"
+      NG_ALLOWED_HOSTS: "localhost,127.0.0.1"
+    ports:
+      - "127.0.0.1:4200:4200"
+    networks:
+      - hypermarket
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4200/favicon.ico').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  storefront-next:
+    build:
+      context: ../superior-hypermarket-storefront-next
+      dockerfile: ../superior-hypermarket-infrastructure/docker/storefront-next/Dockerfile
+      args:
+        # BUILD: origen del backend para los rewrites de /api y /uploads.
+        API_URL: http://api:3000/api
+        # BUILD: base pública inlinada en el bundle del navegador (same-origin).
+        NEXT_PUBLIC_API_URL: /api
+    restart: unless-stopped
+    environment:
+      PORT: "3001"
+      HOSTNAME: "0.0.0.0"
+      # RUNTIME: llamadas server-side (RSC, Server Actions, Route Handlers).
+      API_URL: http://api:3000/api
+      # HTTP local: la cookie httpOnly de Next no se marca Secure.
+      AUTH_COOKIE_SECURE: "false"
+    ports:
+      - "127.0.0.1:3001:3001"
+    networks:
+      - hypermarket
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/es').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+networks:
+  hypermarket:
+    driver: bridge
+
+volumes:
+  mongo-data:
+  api-storage:
