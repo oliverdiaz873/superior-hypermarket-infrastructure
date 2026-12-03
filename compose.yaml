@@ -7,7 +7,7 @@ services:
     volumes:
       - mongo-data:/data/db
     networks:
-      - hypermarket
+      - backend
     healthcheck:
       test: ["CMD-SHELL", "mongosh --quiet --eval 'db.adminCommand({ ping: 1 }).ok' | grep 1"]
       interval: 10s
@@ -27,7 +27,8 @@ services:
     volumes:
       - api-storage:/app/storage
     networks:
-      - hypermarket
+      - frontend
+      - backend
     depends_on:
       mongo:
         condition: service_healthy
@@ -48,7 +49,7 @@ services:
     ports:
       - "127.0.0.1:4201:8080"
     networks:
-      - hypermarket
+      - frontend
     depends_on:
       api:
         condition: service_healthy
@@ -71,7 +72,7 @@ services:
     ports:
       - "127.0.0.1:4200:4200"
     networks:
-      - hypermarket
+      - frontend
     depends_on:
       api:
         condition: service_healthy
@@ -102,7 +103,7 @@ services:
     ports:
       - "127.0.0.1:3001:3001"
     networks:
-      - hypermarket
+      - frontend
     depends_on:
       api:
         condition: service_healthy
@@ -114,7 +115,9 @@ services:
       start_period: 30s
 
 networks:
-  hypermarket:
+  frontend:
+    driver: bridge
+  backend:
     driver: bridge
 
 volumes:

@@ -1,0 +1,31 @@
+name: Infrastructure CI
+
+on:
+  push:
+    paths:
+      - compose.yaml
+      - docker/**
+      - .env.docker.example
+      - .github/workflows/infra.yml
+  pull_request:
+    paths:
+      - compose.yaml
+      - docker/**
+      - .env.docker.example
+      - .github/workflows/infra.yml
+
+permissions:
+  contents: read
+
+jobs:
+  validate-compose:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Prepare runner env file
+        run: cp .env.docker.example .env.docker.local
+
+      - name: Validate Compose configuration
+        run: docker compose config --quiet
