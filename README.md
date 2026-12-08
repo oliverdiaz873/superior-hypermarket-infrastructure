@@ -131,8 +131,11 @@ docker compose down
 
 ### Producción
 
+![Diagrama de arquitectura de despliegue del ecosistema Hipermercado Superior](docs/architecture/deployment-architecture.svg)
+
+[Abrir el diagrama a tamaño completo](docs/architecture/deployment-architecture.svg)
+
 - [Arquitectura de despliegue](docs/architecture/deployment-architecture.md) — inventario de producción, URLs verificadas y responsabilidades por plataforma
-- [Diagrama de arquitectura (SVG)](docs/architecture/deployment-architecture.svg)
 - [Flujo de datos](docs/architecture/data-flow.md) — peticiones, autenticación, subida y entrega de imágenes
 - [Seguridad y red](docs/architecture/security-and-networking.md) — controles verificados y ajustes no verificados
 - [Entornos de producción](docs/deployment/production-environments.md) — despliegues, variables de entorno (solo nombres) y limitaciones conocidas
