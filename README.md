@@ -59,7 +59,7 @@ E2E Playwright y Dev Tools se ejecutan fuera de Docker por diseño.
 - MongoDB mediante Mongoose.
 - Angular y Next.js/React.
 - Playwright para E2E.
-- S3/R2 o almacenamiento local para imágenes, según entorno.
+- S3-compatible (Tigris en producción) o almacenamiento local para imágenes, según entorno.
 - Docker y Docker Compose: cinco servicios contenerizados y validados en local.
 
 ## Estado de Dockerización
@@ -88,7 +88,7 @@ Hay dos modos de trabajo:
 - **Compose completo:** los cinco servicios se ejecutan en Docker con `docker compose up -d`.
 - **Híbrido:** API y MongoDB en Compose y frontends con Node/Angular/Next, coordinados opcionalmente por `superior-hypermarket-dev-tools`.
 
-La configuración de staging y producción (hosting, TLS, secretos y backups) sigue pendiente de decisión.
+**Producción ya existe en la nube** — no forma parte de este stack Docker: los tres frontends están en Vercel, la API en Render, los datos en MongoDB Atlas y las imágenes en Tigris. Este repositorio documenta esa arquitectura en [docs/architecture/deployment-architecture.md](docs/architecture/deployment-architecture.md) y el detalle por entorno en [docs/deployment/production-environments.md](docs/deployment/production-environments.md). Lo que sigue pendiente de decisión es la separación de composiciones Docker para staging.
 
 ## Operación básica
 
@@ -128,6 +128,17 @@ docker compose down
 - `systeminfo` detecta un hipervisor activo. `VirtualizationFirmwareEnabled=False` en WMI no debe interpretarse aisladamente como virtualización deshabilitada cuando el hipervisor ya funciona.
 
 ## Documentación
+
+### Producción
+
+- [Arquitectura de despliegue](docs/architecture/deployment-architecture.md) — inventario de producción, URLs verificadas y responsabilidades por plataforma
+- [Diagrama de arquitectura (SVG)](docs/architecture/deployment-architecture.svg)
+- [Flujo de datos](docs/architecture/data-flow.md) — peticiones, autenticación, subida y entrega de imágenes
+- [Seguridad y red](docs/architecture/security-and-networking.md) — controles verificados y ajustes no verificados
+- [Entornos de producción](docs/deployment/production-environments.md) — despliegues, variables de entorno (solo nombres) y limitaciones conocidas
+- [CI/CD](docs/deployment/ci-cd.md) — workflows, despliegues y orquestación E2E entre repositorios
+
+### Desarrollo local
 
 - [Arquitectura y decisiones](docs/ARCHITECTURE.md)
 - [Deuda técnica conocida](docs/TECHNICAL-DEBT.md)

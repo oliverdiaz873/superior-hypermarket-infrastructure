@@ -4,6 +4,8 @@
 
 Infrastructure coordina decisiones de infraestructura sin duplicar la documentación interna de cada aplicación. Los contratos de API, componentes, pruebas unitarias y reglas de negocio permanecen en sus repositorios respectivos.
 
+> **Alcance**: este documento describe la arquitectura de **desarrollo local** (Docker Compose). La arquitectura de **producción** — Vercel, Render, MongoDB Atlas y Tigris — está documentada en [deployment-architecture.md](architecture/deployment-architecture.md) y [production-environments.md](deployment/production-environments.md).
+
 ## Entornos
 
 | Entorno | Objetivo | Persistencia |
@@ -13,33 +15,48 @@ Infrastructure coordina decisiones de infraestructura sin duplicar la documentac
 | Staging | Validación integrada previa | MongoDB separado y secretos independientes |
 | Producción | Servicio real | Recursos, backups y credenciales independientes |
 
-La separación concreta de recursos de staging y producción aún requiere decisión de infraestructura.
+La separación de recursos de **staging** aún requiere decisión de infraestructura. **Producción ya existe** en la nube (Vercel + Render + MongoDB Atlas + Tigris), fuera de este stack Docker; ver el alcance indicado arriba.
 
 ## Estado de implementación
 
-El ecosistema está dockerizado en local: MongoDB, API Express, Dashboard Angular, Storefront Angular SSR y Storefront Next.js comparten la red con clave lógica `hypermarket`, con healthchecks, volúmenes persistentes y puertos publicados únicamente en `127.0.0.1`. La operación básica se documenta en el [README](../README.md); la deuda técnica conocida, en [TECHNICAL-DEBT.md](TECHNICAL-DEBT.md).
+El ecosistema está dockerizado en local: MongoDB, API Express, Dashboard Angular, Storefront Angular SSR y Storefront Next.js se distribuyen en dos redes bridge (`frontend` y `backend`), con healthchecks, volúmenes persistentes y puertos publicados únicamente en `127.0.0.1`. La operación básica se documenta en el [README](../README.md); la deuda técnica conocida, en [TECHNICAL-DEBT.md](TECHNICAL-DEBT.md).
 
-Staging y producción todavía no están definidos.
+Staging no está definido. Producción está definido y desplegado en la nube, pero no forma parte de la arquitectura de contenedores local descrita en este documento.
 
 ## Arquitectura de contenedores
 
-```text
-Navegador / clientes del host
-  │  127.0.0.1:3001 · 4200 · 4201 · 3000 · 27018
-  ▼
-┌────────────────────── red Docker "hypermarket" ───────────────────────┐
-│                                                                       │
-│   storefront-next :3001 ─┐                                            │
-│   storefront-angular :4200 ┼──► api :3000 ──► mongo :27017            │
-│   dashboard :8080 ────────┘         │          (mongo-data:/data/db)   │
-│                                     └──► /app/storage                  │
-│                                            (api-storage)              │
-└───────────────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart TB
+    host["Host: puertos publicados solo en 127.0.0.1<br/>3001 · 4200 · 4201 · 3000 · 27018"]
+
+    subgraph frontend["red Docker: frontend"]
+        next["storefront-next :3001"]
+        angular["storefront-angular :4200"]
+        dashboard["dashboard :4201 → :8080"]
+        api["api :3000<br/>/app/storage (api-storage)"]
+    end
+
+    subgraph backend["red Docker: backend"]
+        mongo[("mongo :27017<br/>mongo-data:/data/db")]
+    end
+
+    host --> next
+    host --> angular
+    host --> dashboard
+    host --> api
+    host --> mongo
+    next --> api
+    angular --> api
+    dashboard --> api
+    api --> mongo
 ```
 
-Los nombres `api` y `mongo` son DNS internos de la red Docker; no se usa `localhost` entre contenedores. Por configuración, solo la API consume MongoDB y el almacenamiento local. La red `hypermarket` es única y compartida: no impone aislamiento de red, por lo que cualquier servicio de la red puede resolver `mongo:27017` aunque no lo use.
+Los nombres `api` y `mongo` son DNS internos de sus redes; no se usa `localhost` entre contenedores. Por configuración, solo la API consume MongoDB y el almacenamiento local. Compose define dos redes bridge con claves lógicas `frontend` y `backend` (nombres reales `superior-hypermarket-infrastructure_frontend` y `superior-hypermarket-infrastructure_backend`):
 
-La clave lógica `hypermarket` se materializa como el nombre real `superior-hypermarket-infrastructure_hypermarket`.
+- `frontend`: `api`, `dashboard`, `storefront-angular`, `storefront-next`.
+- `backend`: `api`, `mongo`.
+
+La API es el único servicio conectado a ambas redes, de modo que los frontends no pueden resolver `mongo:27017`; el aislamiento se impone a nivel de red y no solo por configuración.
 
 ### Conexiones
 
